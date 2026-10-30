@@ -122,10 +122,12 @@ export function App() {
         </div>
         <div className="mode-switch" aria-label="Renderer selection">
           <button type="button" className={renderMode === 'reference' ? 'is-active' : ''} onClick={() => setRenderMode('reference')}>
-            <span className="mode-icon">◇</span>Three.js<small>Reference</small>
+            <span className="mode-icon">◇</span>
+            <span className="mode-copy"><strong>Three.js</strong><small>Reference</small></span>
           </button>
           <button type="button" className={renderMode === 'raytracer' ? 'is-active' : ''} onClick={() => setRenderMode('raytracer')}>
-            <span className="mode-icon">⌁</span>Ray tracer<small>Your shader</small>
+            <span className="mode-icon">⌁</span>
+            <span className="mode-copy"><strong>Ray tracer</strong><small>Your shader</small></span>
           </button>
         </div>
         <div className="topbar-actions">
