@@ -2,11 +2,17 @@
 
 An educational web playground for learning how a ray tracer works by building one incrementally.
 
-The project is currently an empty React, TypeScript, and Vite scaffold. The
-planned application will combine two views of the same scene:
+The first vertical slice combines two views of one shared scene:
 
 - a Three.js viewport where students can arrange objects and lights;
 - a WebGL shader-based ray tracer that students implement and compare against that scene.
+
+Students can add cubes and spheres, select and move them with a transform gizmo,
+resize them, edit their position and material color, place colored point lights,
+orbit a shared camera, and switch between the reference and ray-traced results.
+Three classroom presets provide useful intersection, scale, and lighting test cases.
+The shader drawer exposes the full GLSL ES fragment shader and reports compile
+errors without replacing the last working shader.
 
 ## Getting started
 
@@ -17,7 +23,7 @@ npm run dev
 
 Use `npm run build` for a production build and `npm run lint` to check the source.
 
-## Planned source areas
+## Source areas
 
 - `src/components/viewport/` — reusable Three.js viewport components
 - `src/features/scene-editor/` — object and light placement workflows
