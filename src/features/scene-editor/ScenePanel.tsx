@@ -1,4 +1,6 @@
+import { MATERIAL_KINDS, MATERIAL_LABELS } from '../../types/scene'
 import type {
+  MaterialKind,
   SceneLight,
   SceneObject,
   SceneObjectKind,
@@ -99,7 +101,7 @@ export function ScenePanel({
         {objects.map((object) => (
           <button type="button" className={object.id === selectedId ? 'object-row is-selected' : 'object-row'} key={object.id} onClick={() => onSelect(object.id)}>
             <ObjectIcon kind={object.kind} />
-            <span><strong>{object.name}</strong><small>{object.scale.map((value) => value.toFixed(1)).join(' × ')}</small></span>
+            <span><strong>{object.name}</strong><small>{MATERIAL_LABELS[object.material]} · {object.scale.map((value) => value.toFixed(1)).join(' × ')}</small></span>
             <span className="row-chevron">›</span>
           </button>
         ))}
@@ -137,6 +139,28 @@ export function ScenePanel({
                 : onLightChange(selectedLight!.id, { name: event.target.value })}
             />
           </label>
+
+          {selectedObject && (
+            <label className="material-field">
+              Material
+              <select
+                name="object-material"
+                value={selectedObject.material}
+                onChange={(event) => onObjectChange(selectedObject.id, { material: event.target.value as MaterialKind })}
+              >
+                {MATERIAL_KINDS.map((material) => (
+                  <option value={material} key={material}>{MATERIAL_LABELS[material]}</option>
+                ))}
+              </select>
+              <small>
+                {selectedObject.material === 'glass'
+                  ? 'Refracts rays through the object.'
+                  : selectedObject.material === 'mirror'
+                    ? 'Reflects rays from the surface.'
+                    : 'Scatters direct light from the surface.'}
+              </small>
+            </label>
+          )}
 
           <div className="field-label">Position</div>
           <div className="vector-inputs">

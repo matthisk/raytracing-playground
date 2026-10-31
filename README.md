@@ -14,6 +14,11 @@ Three classroom presets provide useful intersection, scale, and lighting test ca
 The shader drawer exposes the full GLSL ES fragment shader and reports compile
 errors without replacing the last working shader.
 
+Scene objects carry an explicit material kind shared by both render paths. Diffuse
+materials use direct lighting, while glass and mirror materials introduce readable
+single-bounce refraction and reflection in the student shader. The Three.js view
+uses physical-material approximations as the editing reference.
+
 ## Getting started
 
 ```sh

@@ -23,6 +23,12 @@ const hexToRgb = (hex: string): Vec3 => {
   return [((value >> 16) & 255) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255]
 }
 
+const materialToShaderId = (material: SceneObject['material']) => {
+  if (material === 'glass') return 1
+  if (material === 'mirror') return 2
+  return 0
+}
+
 const normalize = (vector: Vec3): Vec3 => {
   const length = Math.hypot(...vector) || 1
   return vector.map((value) => value / length) as Vec3
@@ -148,16 +154,19 @@ export function RaytracerViewport({
         gl.uniform1i(gl.getUniformLocation(program, 'uObjectCount'), Math.min(sceneObjects.length, MAX_SCENE_OBJECTS))
 
         const kinds = new Int32Array(MAX_SCENE_OBJECTS)
+        const materials = new Int32Array(MAX_SCENE_OBJECTS)
         const positions = new Float32Array(MAX_SCENE_OBJECTS * 3)
         const scales = new Float32Array(MAX_SCENE_OBJECTS * 3)
         const colors = new Float32Array(MAX_SCENE_OBJECTS * 3)
         sceneObjects.slice(0, MAX_SCENE_OBJECTS).forEach((object, index) => {
           kinds[index] = object.kind === 'sphere' ? 0 : 1
+          materials[index] = materialToShaderId(object.material)
           positions.set(object.position, index * 3)
           scales.set(object.scale, index * 3)
           colors.set(hexToRgb(object.color), index * 3)
         })
         gl.uniform1iv(gl.getUniformLocation(program, 'uObjectKinds[0]'), kinds)
+        gl.uniform1iv(gl.getUniformLocation(program, 'uObjectMaterials[0]'), materials)
         gl.uniform3fv(gl.getUniformLocation(program, 'uObjectPositions[0]'), positions)
         gl.uniform3fv(gl.getUniformLocation(program, 'uObjectScales[0]'), scales)
         gl.uniform3fv(gl.getUniformLocation(program, 'uObjectColors[0]'), colors)

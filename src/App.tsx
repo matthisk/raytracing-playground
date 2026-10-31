@@ -62,6 +62,7 @@ export function App() {
       position: [0, isSphere ? 0.65 : 0.55, 0],
       scale: isSphere ? [0.65, 0.65, 0.65] : [1.1, 1.1, 1.1],
       color: isSphere ? '#8b7cf6' : '#5ed4a8',
+      material: 'diffuse',
     }
     setObjects((current) => limitSceneObjects([...current, object]))
     setSelectedId(id)
@@ -130,12 +131,22 @@ export function App() {
             <span className="mode-copy"><strong>Ray tracer</strong><small>Your shader</small></span>
           </button>
         </div>
-        <div className="topbar-actions">
-          <span className="saved-status"><i /> Local session</span>
-          <button type="button" className="shader-toggle" onClick={() => setShaderOpen((open) => !open)}>
-            <span>&lt;/&gt;</span>{shaderOpen ? 'Hide shader' : 'Edit shader'}
-          </button>
-        </div>
+        {!shaderOpen && (
+          <div className="topbar-actions">
+            <button
+              type="button"
+              className="shader-toggle"
+              onClick={() => setShaderOpen(true)}
+              aria-label="Show shader sidebar"
+              title="Show shader sidebar"
+            >
+              <svg viewBox="0 0 18 18" aria-hidden="true">
+                <rect x="2.25" y="2.75" width="13.5" height="12.5" rx="2" />
+                <path d="M11.25 3v12" />
+              </svg>
+            </button>
+          </div>
+        )}
       </header>
 
       <div className={shaderOpen ? 'workspace' : 'workspace shader-is-closed'}>
@@ -186,10 +197,6 @@ export function App() {
           <div className="camera-readout">
             <span>CAMERA</span>
             {camera.position.map((value, index) => <code key={index}>{value.toFixed(1)}</code>)}
-          </div>
-          <div className="viewport-tip">
-            <span>⌘</span>
-            {renderMode === 'reference' ? `${transformMode === 'scale' ? 'Drag handles to resize' : 'Drag arrows to move'} the selection` : 'Drag to orbit · scroll to zoom'}
           </div>
         </section>
 

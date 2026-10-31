@@ -21,6 +21,20 @@ const makeGeometry = (kind: SceneObject['kind']) => kind === 'sphere'
   ? new THREE.SphereGeometry(1, 48, 32)
   : new THREE.BoxGeometry(1, 1, 1)
 
+const makeMaterial = () => new THREE.MeshPhysicalMaterial()
+
+const configureMaterial = (material: THREE.MeshPhysicalMaterial, object: SceneObject) => {
+  material.color.set(object.color)
+  material.attenuationColor.set(object.color)
+  material.attenuationDistance = object.material === 'glass' ? 2.5 : Infinity
+  material.ior = 1.5
+  material.metalness = object.material === 'mirror' ? 1 : 0.06
+  material.roughness = object.material === 'diffuse' ? 0.42 : 0.04
+  material.thickness = object.material === 'glass' ? 0.8 : 0
+  material.transmission = object.material === 'glass' ? 0.96 : 0
+  material.needsUpdate = true
+}
+
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value))
 
 const disposeObject3D = (root: THREE.Object3D) => {
@@ -277,9 +291,8 @@ export function ReferenceViewport({
     for (const object of objects) {
       let mesh = meshesRef.current.get(object.id)
       if (!mesh) {
-        mesh = new THREE.Mesh(makeGeometry(object.kind), new THREE.MeshStandardMaterial({ roughness: 0.42, metalness: 0.06 }))
+        mesh = new THREE.Mesh(makeGeometry(object.kind), makeMaterial())
         mesh.userData = { sceneId: object.id, entityType: 'object', objectKind: object.kind }
-        mesh.castShadow = true
         mesh.receiveShadow = true
         scene.add(mesh)
         meshesRef.current.set(object.id, mesh)
@@ -287,7 +300,8 @@ export function ReferenceViewport({
       }
       mesh.position.fromArray(object.position)
       mesh.scale.fromArray(object.scale)
-      ;(mesh.material as THREE.MeshStandardMaterial).color.set(object.color)
+      mesh.castShadow = object.material !== 'glass'
+      configureMaterial(mesh.material as THREE.MeshPhysicalMaterial, object)
     }
     renderRef.current(true)
   }, [objects])

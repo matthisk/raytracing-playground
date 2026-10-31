@@ -20,20 +20,14 @@ export function ShaderPanel({ draft, error, isDirty, onApply, onChange, onClose,
 
   return (
     <aside className="shader-panel">
-      <div className="shader-heading">
-        <div>
-          <span className="eyebrow">Student workspace</span>
-          <h2>Fragment shader</h2>
-        </div>
-        <button type="button" className="icon-button" onClick={onClose} aria-label="Close shader panel">
-          ×
-        </button>
-      </div>
       <div className="shader-meta">
         <span className="language-dot" />
         GLSL ES 3.0
         <span className="meta-spacer" />
-        {lineCount} lines
+        <span>{lineCount} lines</span>
+        <button type="button" className="icon-button" onClick={onClose} aria-label="Close shader panel">
+          ×
+        </button>
       </div>
 
       <div className="editor-shell">

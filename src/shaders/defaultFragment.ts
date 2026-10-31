@@ -11,6 +11,7 @@ uniform vec3 uCameraUp;
 uniform float uCameraFov;
 uniform int uObjectCount;
 uniform int uObjectKinds[8]; // 0 = sphere, 1 = box
+uniform int uObjectMaterials[8]; // 0 = diffuse, 1 = glass, 2 = mirror
 uniform vec3 uObjectPositions[8];
 uniform vec3 uObjectScales[8];
 uniform vec3 uObjectColors[8];
@@ -23,6 +24,9 @@ struct Hit {
   float distance;
   vec3 normal;
   vec3 color;
+  int material;
+  int objectIndex;
+  bool frontFace;
 };
 
 float hitSphere(vec3 origin, vec3 direction, vec3 center, float radius) {
@@ -31,8 +35,11 @@ float hitSphere(vec3 origin, vec3 direction, vec3 center, float radius) {
   float c = dot(toOrigin, toOrigin) - radius * radius;
   float discriminant = b * b - c;
   if (discriminant < 0.0) return -1.0;
-  float nearHit = -b - sqrt(discriminant);
-  return nearHit > 0.001 ? nearHit : -1.0;
+  float root = sqrt(discriminant);
+  float nearHit = -b - root;
+  float farHit = -b + root;
+  if (nearHit > 0.001) return nearHit;
+  return farHit > 0.001 ? farHit : -1.0;
 }
 
 float hitBox(vec3 origin, vec3 direction, vec3 center, vec3 halfSize) {
@@ -43,7 +50,8 @@ float hitBox(vec3 origin, vec3 direction, vec3 center, vec3 halfSize) {
   vec3 farPlane = max(t0, t1);
   float nearHit = max(max(nearPlane.x, nearPlane.y), nearPlane.z);
   float farHit = min(min(farPlane.x, farPlane.y), farPlane.z);
-  return nearHit > 0.001 && nearHit <= farHit ? nearHit : -1.0;
+  if (nearHit > 0.001 && nearHit <= farHit) return nearHit;
+  return farHit > 0.001 ? farHit : -1.0;
 }
 
 vec3 boxNormal(vec3 point, vec3 center, vec3 halfSize) {
@@ -55,7 +63,7 @@ vec3 boxNormal(vec3 point, vec3 center, vec3 halfSize) {
 }
 
 Hit traceScene(vec3 origin, vec3 direction) {
-  Hit closest = Hit(1000.0, vec3(0.0), vec3(0.0));
+  Hit closest = Hit(1000.0, vec3(0.0), vec3(0.0), 0, -1, true);
 
   for (int index = 0; index < 8; index++) {
     if (index >= uObjectCount) break;
@@ -79,7 +87,16 @@ Hit traceScene(vec3 origin, vec3 direction) {
     }
 
     if (distanceToObject > 0.0 && distanceToObject < closest.distance) {
-      closest = Hit(distanceToObject, normal, uObjectColors[index]);
+      bool frontFace = dot(direction, normal) < 0.0;
+      vec3 facingNormal = frontFace ? normal : -normal;
+      closest = Hit(
+        distanceToObject,
+        facingNormal,
+        uObjectColors[index],
+        uObjectMaterials[index],
+        index,
+        frontFace
+      );
     }
   }
 
@@ -89,10 +106,38 @@ Hit traceScene(vec3 origin, vec3 direction) {
     vec3 floorPoint = origin + direction * floorDistance;
     float checker = mod(floor(floorPoint.x) + floor(floorPoint.z), 2.0);
     vec3 floorColor = mix(vec3(0.12), vec3(0.18), checker);
-    closest = Hit(floorDistance, vec3(0.0, 1.0, 0.0), floorColor);
+    closest = Hit(floorDistance, vec3(0.0, 1.0, 0.0), floorColor, 0, -1, true);
   }
 
   return closest;
+}
+
+vec3 skyColor(vec3 direction) {
+  float sky = 0.5 + 0.5 * direction.y;
+  return mix(vec3(0.045, 0.052, 0.07), vec3(0.16, 0.20, 0.27), sky);
+}
+
+vec3 shadeDiffuse(Hit hit, vec3 hitPoint) {
+  vec3 color = hit.color * 0.12; // A small ambient term keeps shadows readable.
+
+  for (int index = 0; index < 4; index++) {
+    if (index >= uLightCount) break;
+    vec3 toLight = uLightPositions[index] - hitPoint;
+    float lightDistance = length(toLight);
+    vec3 lightDirection = toLight / lightDistance;
+    float diffuse = max(dot(hit.normal, lightDirection), 0.0);
+    float attenuation = uLightIntensities[index] / (1.0 + 0.14 * lightDistance * lightDistance);
+    color += hit.color * uLightColors[index] * diffuse * attenuation;
+  }
+
+  return color;
+}
+
+// Secondary rays use the same scene intersection, but stop after one bounce.
+vec3 sampleRay(vec3 origin, vec3 direction) {
+  Hit hit = traceScene(origin, direction);
+  if (hit.distance >= 999.0) return skyColor(direction);
+  return shadeDiffuse(hit, origin + direction * hit.distance);
 }
 
 void main() {
@@ -107,20 +152,37 @@ void main() {
 
   if (hit.distance < 999.0) {
     vec3 hitPoint = uCameraPosition + rayDirection * hit.distance;
-    color = hit.color * 0.12; // A small ambient term keeps shadows readable.
+    color = shadeDiffuse(hit, hitPoint);
 
-    for (int index = 0; index < 4; index++) {
-      if (index >= uLightCount) break;
-      vec3 toLight = uLightPositions[index] - hitPoint;
-      float lightDistance = length(toLight);
-      vec3 lightDirection = toLight / lightDistance;
-      float diffuse = max(dot(hit.normal, lightDirection), 0.0);
-      float attenuation = uLightIntensities[index] / (1.0 + 0.14 * lightDistance * lightDistance);
-      color += hit.color * uLightColors[index] * diffuse * attenuation;
+    if (hit.material == 2) {
+      // Mirrors replace direct lighting with a reflected secondary ray.
+      vec3 reflectedDirection = reflect(rayDirection, hit.normal);
+      vec3 reflectedColor = sampleRay(hitPoint + hit.normal * 0.002, reflectedDirection);
+      color = reflectedColor * mix(vec3(1.0), hit.color, 0.15);
+    } else if (hit.material == 1) {
+      // Glass traces into the object, finds the back face, then refracts out.
+      vec3 reflectedDirection = reflect(rayDirection, hit.normal);
+      vec3 reflectedColor = sampleRay(hitPoint + hit.normal * 0.002, reflectedDirection);
+      vec3 throughDirection = refract(rayDirection, hit.normal, 1.0 / 1.5);
+      vec3 transmittedColor = reflectedColor;
+
+      if (length(throughDirection) > 0.0) {
+        Hit exitHit = traceScene(hitPoint - hit.normal * 0.002, throughDirection);
+        if (exitHit.objectIndex == hit.objectIndex && !exitHit.frontFace) {
+          vec3 exitPoint = hitPoint - hit.normal * 0.002 + throughDirection * exitHit.distance;
+          vec3 exitDirection = refract(throughDirection, exitHit.normal, 1.5);
+          if (length(exitDirection) == 0.0) exitDirection = reflect(throughDirection, exitHit.normal);
+          transmittedColor = sampleRay(exitPoint - exitHit.normal * 0.002, exitDirection);
+        }
+      }
+
+      float cosTheta = clamp(dot(-rayDirection, hit.normal), 0.0, 1.0);
+      float fresnel = 0.04 + 0.96 * pow(1.0 - cosTheta, 5.0);
+      vec3 glassTint = mix(vec3(1.0), hit.color, 0.22);
+      color = mix(transmittedColor * glassTint, reflectedColor, fresnel);
     }
   } else {
-    float sky = 0.5 + 0.5 * rayDirection.y;
-    color = mix(vec3(0.045, 0.052, 0.07), vec3(0.16, 0.20, 0.27), sky);
+    color = skyColor(rayDirection);
   }
 
   // A small gamma correction makes the result look natural on screen.

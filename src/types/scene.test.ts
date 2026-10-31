@@ -4,6 +4,7 @@ import test from 'node:test'
 import {
   limitSceneLights,
   limitSceneObjects,
+  MATERIAL_KINDS,
   MAX_SCENE_LIGHTS,
   MAX_SCENE_OBJECTS,
   SCENE_PRESETS,
@@ -17,6 +18,7 @@ const makeObject = (index: number): SceneObject => ({
   position: [0, 1, 0],
   scale: [1, 1, 1],
   color: '#ffffff',
+  material: 'diffuse',
 })
 
 test('keeps every object while the scene fits in the shader arrays', () => {
@@ -56,5 +58,6 @@ test('provides three valid classroom presets within renderer limits', () => {
     assert.ok(preset.objects.length <= MAX_SCENE_OBJECTS)
     assert.ok(preset.lights.length > 0)
     assert.ok(preset.lights.length <= MAX_SCENE_LIGHTS)
+    for (const object of preset.objects) assert.ok(MATERIAL_KINDS.includes(object.material))
   }
 })
